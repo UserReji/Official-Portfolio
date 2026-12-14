@@ -67,7 +67,7 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
 
   const { scrollYProgress } = useScroll({
     target: timelineRef,
-    offset: ["start 75%", "end 75%"],
+    offset: ["start 75%", "end 70%"],
   });
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 110,
@@ -77,63 +77,59 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
   const markerTop = useTransform(smoothProgress, [0, 1], ["0%", "100%"]);
 
   const useDepthMotion = motionAllowed && funMode && !reducedMotion;
+  const regularEntries = entries.filter((entry) => !isGraduationMilestone(entry));
+  const graduationEntries = entries.filter((entry) =>
+    isGraduationMilestone(entry)
+  );
 
   return (
-    <div ref={timelineRef} className="relative max-w-3xl mx-auto">
-      {/* Vertical line — scroll-drawn SVG + traveling gold marker when motion is allowed */}
-      {motionAllowed ? (
-        <>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 2 100"
-            preserveAspectRatio="none"
-            className="absolute left-[18px] md:left-1/2 -translate-x-1/2 top-0 bottom-0 w-[2px] h-full z-[1] pointer-events-none"
-          >
-            <line
-              x1="1"
-              y1="0"
-              x2="1"
-              y2="100"
-              stroke="hsl(var(--border))"
-              strokeOpacity={0.4}
-              strokeWidth={1.5}
-            />
-            <motion.path
-              d="M 1 0 L 1 100"
-              fill="none"
-              stroke="hsl(var(--primary))"
-              strokeWidth={2}
-              style={{ pathLength: smoothProgress }}
-            />
-          </svg>
-          <motion.div
-            aria-hidden="true"
-            style={{ top: markerTop }}
-            className="absolute left-[18px] md:left-1/2 -translate-x-1/2 -translate-y-1/2 z-[2] pointer-events-none"
-          >
-            <div className="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_16px_4px_hsl(var(--primary)/0.45)]" />
-          </motion.div>
-        </>
-      ) : (
-        <div className="absolute left-[18px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent md:-translate-x-px z-[1]" />
-      )}
-
-      <div className="space-y-4">
-        {entries.map((entry, i) => {
-          // Grand, centered milestone card — full width, celebratory treatment.
-          if (isGraduationMilestone(entry)) {
-            return (
-              <GraduationCard
-                key={entry.id}
-                entry={entry}
-                index={i}
-                motionAllowed={motionAllowed}
-                pageVisible={pageVisible}
-                hydrated={hydrated}
+    <div className="relative max-w-3xl mx-auto">
+      {/* Regular timeline track — line & glowing marker terminate at the graduation Star */}
+      <div
+        ref={timelineRef}
+        className={
+          graduationEntries.length > 0 ? "relative space-y-4 pb-12" : "relative space-y-4"
+        }
+      >
+        {/* Vertical line — scroll-drawn SVG + traveling gold marker when motion is allowed */}
+        {motionAllowed ? (
+          <>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 2 100"
+              preserveAspectRatio="none"
+              className="absolute left-[18px] md:left-1/2 -translate-x-1/2 top-0 bottom-0 w-[2px] h-full z-[1] pointer-events-none"
+            >
+              <line
+                x1="1"
+                y1="0"
+                x2="1"
+                y2="100"
+                stroke="hsl(var(--border))"
+                strokeOpacity={0.4}
+                strokeWidth={1.5}
               />
-            );
-          }
+              <motion.path
+                d="M 1 0 L 1 100"
+                fill="none"
+                stroke="hsl(var(--primary))"
+                strokeWidth={2}
+                style={{ pathLength: smoothProgress }}
+              />
+            </svg>
+            <motion.div
+              aria-hidden="true"
+              style={{ top: markerTop }}
+              className="absolute left-[18px] md:left-1/2 -translate-x-1/2 -translate-y-1/2 z-[2] pointer-events-none"
+            >
+              <div className="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_16px_4px_hsl(var(--primary)/0.45)]" />
+            </motion.div>
+          </>
+        ) : (
+          <div className="absolute left-[18px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent md:-translate-x-px z-[1]" />
+        )}
 
+        {regularEntries.map((entry, i) => {
           const Icon = iconMap[entry.type];
           const isLeft = i % 2 === 0;
           const isOpen = openId === entry.id;
@@ -271,6 +267,18 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
           );
         })}
       </div>
+
+      {/* Grand, centered graduation milestone(s) anchored right at the line endpoint */}
+      {graduationEntries.map((entry, idx) => (
+        <GraduationCard
+          key={entry.id}
+          entry={entry}
+          index={regularEntries.length + idx}
+          motionAllowed={motionAllowed}
+          pageVisible={pageVisible}
+          hydrated={hydrated}
+        />
+      ))}
     </div>
   );
 }
@@ -439,10 +447,10 @@ function GraduationCard({
       }
       className="relative flex flex-col items-center text-center pt-10 pb-4"
     >
-      {/* Star icon — sits on the timeline line so the vertical thread isn't broken */}
+      {/* Star icon — sits at top-0 centered right on the timeline line endpoint */}
       <div
         ref={starAnchorRef}
-        className="absolute left-[18px] md:left-1/2 top-3 -translate-x-1/2 z-20"
+        className="absolute left-[18px] md:left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 z-20"
       >
         <div className="relative flex h-10 w-10 items-center justify-center border-2 border-primary bg-background shadow-md ring-4 ring-background">
           <Star className="h-4 w-4 text-primary" fill="currentColor" />

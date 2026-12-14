@@ -445,7 +445,7 @@ export function HeroSection() {
         className="relative min-h-screen grid grid-cols-1 lg:grid-cols-2 overflow-visible"
       >
         {/* Left column */}
-        <div className="relative z-10 flex flex-col justify-center px-6 sm:px-10 lg:px-16 pt-32 pb-16 lg:py-0">
+        <div className="relative z-10 flex flex-col justify-center px-6 sm:px-10 lg:px-16 pt-28 pb-16 lg:pt-28 lg:pb-24">
 
           {/* Mobile / tablet portrait — the big portrait on the right is lg-only, so show a compact one here */}
           <motion.div
@@ -595,7 +595,7 @@ export function HeroSection() {
             delay: reducedMotion ? 0 : 0.4,
             ease: [0.22, 1, 0.36, 1] as const,
           }}
-          className="relative hidden lg:flex items-center justify-center overflow-visible"
+          className="relative hidden lg:flex items-center justify-center overflow-visible lg:pt-24 lg:pb-20"
         >
           <div
             ref={profileRef}
