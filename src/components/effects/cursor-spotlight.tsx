@@ -1,7 +1,8 @@
 "use client";
 
 import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
 
 /**
  * CursorSpotlight — site-wide radial gradient that follows the cursor.
@@ -34,13 +35,13 @@ export function CursorSpotlight() {
   // Slightly darker than --primary (28% lightness 32% vs 48%) for a moodier feel.
   const background = useMotionTemplate`radial-gradient(circle 380px at ${sx}% ${sy}%, hsl(28 32% 32% / 0.18), transparent 70%)`;
 
-  // Cached once at mount — avoids re-querying on every mousemove.
-  const reduceMotionRef = useRef(false);
+  const fun = useOptionalFun();
+  const pageVisible = fun?.pageVisible ?? true;
+  const isCoarsePointer = fun?.isCoarsePointer ?? false;
+  const reducedMotion = fun?.reducedMotion ?? false;
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    reduceMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof window === "undefined" || !pageVisible || isCoarsePointer) return;
 
     function onMove(e: MouseEvent) {
       // Percent-based so the gradient stays anchored to the cursor when
@@ -48,7 +49,7 @@ export function CursorSpotlight() {
       const x = (e.clientX / window.innerWidth) * 100;
       const y = (e.clientY / window.innerHeight) * 100;
 
-      if (reduceMotionRef.current) {
+      if (reducedMotion) {
         // Bypass the spring so the gradient tracks 1:1 with the cursor.
         sx.jump(x);
         sy.jump(y);
@@ -60,7 +61,7 @@ export function CursorSpotlight() {
 
     window.addEventListener("mousemove", onMove, { passive: true });
     return () => window.removeEventListener("mousemove", onMove);
-  }, [mx, my, sx, sy]);
+  }, [mx, my, sx, sy, pageVisible, isCoarsePointer, reducedMotion]);
 
   return (
     <motion.div

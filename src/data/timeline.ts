@@ -150,7 +150,6 @@ export const timeline: TimelineEntry[] = [
     location: "Davao City, Philippines",
     startDate: "2026-01-01",
     endDate: "2026-05-31",
-    current: true,
     description:
       "Final semester of BSIT consisting of Practicum (486 hours) — applying industry-level skills in a real-world work environment.",
     highlights: [

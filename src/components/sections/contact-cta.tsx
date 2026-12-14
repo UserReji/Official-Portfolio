@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, Mail, Sparkles } from "lucide-react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { Magnetic } from "@/components/fun/magnetic";
 import { siteConfig } from "@/lib/site";
 
 /**
@@ -10,6 +12,11 @@ import { siteConfig } from "@/lib/site";
  * radial gradient with an animated ambient glow. Sits just before the footer.
  */
 export function ContactCTA() {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+  const pageVisible = fun?.pageVisible ?? true;
+  const animateGlow = !reducedMotion && pageVisible;
+
   return (
     <section className="relative py-24 md:py-32 px-6 sm:px-10 lg:px-16 overflow-hidden">
       {/* Radial gradient backdrop */}
@@ -29,17 +36,29 @@ export function ContactCTA() {
               "radial-gradient(circle, hsl(var(--primary) / 0.10) 0%, transparent 70%)",
             filter: "blur(40px)",
           }}
-          animate={{ scale: [1, 1.08, 1], opacity: [0.5, 0.8, 0.5] }}
-          transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
+          animate={
+            animateGlow
+              ? { scale: [1, 1.08, 1], opacity: [0.5, 0.8, 0.5] }
+              : { scale: 1, opacity: 0.55 }
+          }
+          transition={
+            animateGlow
+              ? { duration: 8, repeat: Infinity, ease: "easeInOut" }
+              : { duration: 0.2 }
+          }
         />
       </div>
 
       <div className="container mx-auto max-w-5xl">
         <motion.div
-          initial={{ opacity: 0, y: 32 }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 32 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          transition={
+            reducedMotion
+              ? { duration: 0.2 }
+              : { duration: 0.9, ease: [0.22, 1, 0.36, 1] }
+          }
           className="relative"
         >
           {/* Floating glass card */}
@@ -57,10 +76,14 @@ export function ContactCTA() {
             <div className="relative px-8 py-16 md:px-16 md:py-20 text-center">
               {/* Eyebrow */}
               <motion.p
-                initial={{ opacity: 0, y: 8 }}
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: 0.1 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0.15 }
+                    : { duration: 0.5, delay: 0.1 }
+                }
                 className="font-sans text-xs tracking-[0.22em] uppercase text-primary mb-6 inline-flex items-center gap-3"
               >
                 <span className="block w-8 h-px bg-primary/60" />
@@ -83,13 +106,15 @@ export function ContactCTA() {
 
               {/* CTAs */}
               <div className="flex flex-wrap items-center justify-center gap-4">
-                <Link
-                  href="/contact"
-                  className="group inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase bg-foreground text-background px-7 py-3.5 hover:bg-primary transition-colors duration-300"
-                >
-                  Start a conversation
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
-                </Link>
+                <Magnetic>
+                  <Link
+                    href="/contact"
+                    className="group inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase bg-foreground text-background px-7 py-3.5 hover:bg-primary transition-colors duration-300"
+                  >
+                    Start a conversation
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                  </Link>
+                </Magnetic>
                 <a
                   href={`mailto:${siteConfig.email}`}
                   className="group inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase border border-border text-muted-foreground px-7 py-3.5 hover:border-primary hover:text-primary transition-all duration-300"

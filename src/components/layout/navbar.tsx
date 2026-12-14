@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { Magnetic } from "@/components/fun/magnetic";
+import { ScrollProgressBar } from "@/components/fun/scroll-progress-bar";
 import { Button } from "@/components/ui/button";
 import { navLinks, siteConfig } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -88,14 +90,16 @@ export function Navbar() {
           {/* Right side */}
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="hidden md:inline-flex text-xs tracking-[0.12em] uppercase font-sans font-normal border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground rounded-none"
-            >
-              <Link href="/contact">Get in touch</Link>
-            </Button>
+            <Magnetic className="hidden md:inline-flex">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="hidden md:inline-flex text-xs tracking-[0.12em] uppercase font-sans font-normal border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground rounded-none"
+              >
+                <Link href="/contact">Get in touch</Link>
+              </Button>
+            </Magnetic>
             <button
               className="md:hidden p-2 text-muted-foreground hover:text-foreground transition-colors"
               onClick={() => setOpen((v) => !v)}
@@ -107,6 +111,9 @@ export function Navbar() {
           </div>
         </div>
       </nav>
+
+      {/* Scroll progress bar — pinned along navbar bottom, hidden when Fun mode is off */}
+      <ScrollProgressBar />
 
       {/* Mobile menu */}
       <AnimatePresence>

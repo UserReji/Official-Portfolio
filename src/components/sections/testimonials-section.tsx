@@ -1,9 +1,10 @@
 "use client";
 
-import { motion, AnimatePresence, useMotionValue, useTransform, useTime, PanInfo } from "framer-motion";
-import { Send, CheckCircle2, XCircle, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, AnimatePresence, useMotionValue, useTransform, PanInfo } from "framer-motion";
+import { Send, CheckCircle2, XCircle, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
 import type { Testimonial } from "@/types";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 const EMPTY = { name: "", role: "", company: "", content: "" };
 const AUTO_ADVANCE_MS = 9000;
@@ -23,6 +24,10 @@ function initials(name: string) {
 }
 
 export function TestimonialsSection({ items: initial }: { items: Testimonial[] }) {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+  const pageVisible = fun?.pageVisible ?? true;
+
   const [items, setItems] = useState<Testimonial[]>(initial);
   const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error" | "duplicate">("idle");
@@ -45,33 +50,51 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
   // NOT re-subscribe when React state changes. So we read `paused` /
   // `showForm` through a ref that's kept fresh on every render; otherwise
   // the closure would capture the first-render values and stay frozen.
-  const time = useTime();
-  const swayStateRef = useRef({ paused, showForm });
-  swayStateRef.current = { paused, showForm };
-  const stageSway = useTransform(time, (t) => {
-    const { paused: isPaused, showForm: formOpen } = swayStateRef.current;
-    const amp = isPaused || formOpen ? 0 : 1;
-    return Math.sin(t / 1900) * 1.6 * amp; // ±1.6°
-  });
+  const motionPaused = paused || showForm || !pageVisible || reducedMotion;
+  const swayPhase = useMotionValue(0);
+  const stageSway = useTransform(swayPhase, (t) =>
+    reducedMotion ? 0 : Math.sin(t / 1900) * 1.6
+  );
   // Counter-rotation used to keep the centered card exactly at 0° rotateY
   // even while the stage sways, preventing text resampling/blur.
   const counterSway = useTransform(stageSway, (v) => -v);
+
+  useEffect(() => {
+    if (motionPaused) {
+      swayPhase.set(0);
+      return;
+    }
+
+    let rafId = 0;
+    let lastTime = performance.now();
+    const tick = (now: number) => {
+      const dt = now - lastTime;
+      lastTime = now;
+      swayPhase.set(swayPhase.get() + dt);
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [motionPaused, swayPhase]);
   useEffect(() => { setItems(initial); }, [initial]);
 
   const total = items.length;
   const go = useCallback((next: number, dir: 1 | -1 = next > index || (next === 0 && index === total - 1) ? 1 : -1) => {
     setDirection(dir);
     setIndex(((next % total) + total) % total);
-  }, [index]);
+  }, [index, total]);
   const prev = useCallback(() => go(index - 1, -1), [index, go]);
   const next = useCallback(() => go(index + 1, 1), [index, go]);
 
   // Auto-advance
   useEffect(() => {
-    if (paused || showForm || total < 2) return;
+    if (paused || showForm || !pageVisible || reducedMotion || total < 2) return;
     const t = setTimeout(next, AUTO_ADVANCE_MS);
     return () => clearTimeout(t);
-  }, [index, paused, showForm, total, next]);
+  }, [index, paused, showForm, pageVisible, reducedMotion, total, next]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -129,11 +152,11 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
         {total > 1 && (
           <div className="relative h-px w-full bg-border/40 overflow-hidden mb-6">
             <motion.div
-              key={`progress-${index}-${paused}-${showForm}`}
+              key={`progress-${index}-${motionPaused}`}
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
               transition={{
-                duration: paused || showForm ? 0 : AUTO_ADVANCE_MS / 1000,
+                duration: motionPaused ? 0 : AUTO_ADVANCE_MS / 1000,
                 ease: "linear",
               }}
               style={{ transformOrigin: "left center" }}
@@ -144,12 +167,14 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
 
         {/* Stage */}
         <motion.div
-          drag="x"
+          drag={reducedMotion ? false : "x"}
           dragConstraints={{ left: 0, right: 0 }}
           dragElastic={0.15}
           style={{ x: dragX, rotateY: stageSway }}
           onDragEnd={onDragEnd}
-          className="relative h-[360px] md:h-[380px] flex items-center justify-center cursor-grab active:cursor-grabbing"
+          className={`relative h-[360px] md:h-[380px] flex items-center justify-center ${
+            reducedMotion ? "" : "cursor-grab active:cursor-grabbing"
+          }`}
         >
           <AnimatePresence initial={false} mode="popLayout" custom={direction}>
             {offsets.map((offset) => {
@@ -163,7 +188,7 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
               // 3D depth targets — kept visible (side cards stay 0.78 opacity
               // so they read as real neighbors, not ghosts).
               const xPercent = offset === 0 ? 0 : offset < 0 ? -42 : 42;
-              const rotateY = offset * -14;
+              const rotateY = reducedMotion ? 0 : offset * -14;
               const scale = isCenter ? 1 : 0.86 - distance * 0.02;
               const opacity = isCenter ? 1 : 0.9 - distance * 0.03;
               const z = isCenter ? 0 : -40;
@@ -177,7 +202,11 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
                 <motion.div
                   key={item.id}
                   custom={direction}
-                  initial={{ x: `${offStageX}%`, opacity: 0, scale: 0.92, rotateY: direction * 14 }}
+                  initial={
+                    reducedMotion
+                      ? { x: `${xPercent}%`, opacity: 0, scale, rotateY: 0, z }
+                      : { x: `${offStageX}%`, opacity: 0, scale: 0.92, rotateY: direction * 14 }
+                  }
                   animate={{
                     x: `${xPercent}%`,
                     rotateY,
@@ -185,17 +214,25 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
                     opacity: Math.max(opacity, 0),
                     z,
                   }}
-                  exit={{ x: `${-offStageX}%`, opacity: 0, scale: 0.92, rotateY: direction * -14 }}
-                  transition={{
-                    x: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
-                    rotateY: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
-                    scale: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
-                    opacity: { duration: 1.2, ease: SLOW_EASE },
-                    z: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
-                  }}
+                  exit={
+                    reducedMotion
+                      ? { opacity: 0 }
+                      : { x: `${-offStageX}%`, opacity: 0, scale: 0.92, rotateY: direction * -14 }
+                  }
+                  transition={
+                    reducedMotion
+                      ? { duration: 0.15 }
+                      : {
+                          x: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
+                          rotateY: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
+                          scale: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
+                          opacity: { duration: 1.2, ease: SLOW_EASE },
+                          z: { duration: TRANSITION_MS / 1000, ease: SLOW_EASE },
+                        }
+                  }
                   style={{
                     transformPerspective: 1200,
-                    ...(isCenter ? { rotateY: counterSway } : {}),
+                    ...(isCenter && !reducedMotion ? { rotateY: counterSway } : {}),
                   }}
                   onClick={() => { if (!isCenter) go(index + offset); }}
                   className={`absolute w-full max-w-xl ${isCenter ? "z-30" : "z-10"}`}
@@ -296,8 +333,9 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
       <div className="flex justify-center">
         {status === "success" ? (
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0.15 : 0.3 }}
             className="flex items-center gap-2 font-sans text-sm text-primary"
           >
             <CheckCircle2 className="h-4 w-4" />
@@ -318,10 +356,10 @@ export function TestimonialsSection({ items: initial }: { items: Testimonial[] }
         {showForm && (
           <motion.div
             key="form"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.35 }}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            animate={reducedMotion ? { opacity: 1 } : { opacity: 1, height: "auto" }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: reducedMotion ? 0.15 : 0.35 }}
             className="overflow-hidden"
           >
             <div className="border border-border/50 bg-card p-8 max-w-2xl mx-auto">

@@ -1,10 +1,29 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { Award, Briefcase, GraduationCap, Star, Trophy, TrendingUp } from "lucide-react";
-import type { TimelineEntry } from "@/types";
+import { useEffect, useRef, useState } from "react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { safeGetItem, safeSetItem } from "@/lib/storage";
 import { formatDate } from "@/lib/utils";
-import { useState } from "react";
+import type { TimelineEntry } from "@/types";
+
+let hasFiredGraduationConfetti = false;
+
+const GRADUATION_CONFETTI_COLORS = [
+  "#9E7E5A",
+  "#D4B896",
+  "#F7F4EF",
+  "#1F1A16",
+  "#C4A47A",
+];
 
 const iconMap = {
   education: GraduationCap,
@@ -37,17 +56,82 @@ function parseGrades(highlights: string[] = []) {
 
 export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+
+  const fun = useOptionalFun();
+  const funMode = fun?.funMode ?? false;
+  const motionAllowed = fun?.motionAllowed ?? false;
+  const reducedMotion = fun?.reducedMotion ?? false;
+  const pageVisible = fun?.pageVisible ?? true;
+  const hydrated = fun?.hydrated ?? false;
+
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ["start 75%", "end 75%"],
+  });
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 110,
+    damping: 24,
+    restDelta: 0.001,
+  });
+  const markerTop = useTransform(smoothProgress, [0, 1], ["0%", "100%"]);
+
+  const useDepthMotion = motionAllowed && funMode && !reducedMotion;
 
   return (
-    <div className="relative max-w-3xl mx-auto">
-      {/* Vertical line — stronger middle so the thread doesn't disappear between cards */}
-      <div className="absolute left-[18px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent md:-translate-x-px z-[1]" />
+    <div ref={timelineRef} className="relative max-w-3xl mx-auto">
+      {/* Vertical line — scroll-drawn SVG + traveling gold marker when motion is allowed */}
+      {motionAllowed ? (
+        <>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 2 100"
+            preserveAspectRatio="none"
+            className="absolute left-[18px] md:left-1/2 -translate-x-1/2 top-0 bottom-0 w-[2px] h-full z-[1] pointer-events-none"
+          >
+            <line
+              x1="1"
+              y1="0"
+              x2="1"
+              y2="100"
+              stroke="hsl(var(--border))"
+              strokeOpacity={0.4}
+              strokeWidth={1.5}
+            />
+            <motion.path
+              d="M 1 0 L 1 100"
+              fill="none"
+              stroke="hsl(var(--primary))"
+              strokeWidth={2}
+              style={{ pathLength: smoothProgress }}
+            />
+          </svg>
+          <motion.div
+            aria-hidden="true"
+            style={{ top: markerTop }}
+            className="absolute left-[18px] md:left-1/2 -translate-x-1/2 -translate-y-1/2 z-[2] pointer-events-none"
+          >
+            <div className="h-2.5 w-2.5 rounded-full bg-primary shadow-[0_0_16px_4px_hsl(var(--primary)/0.45)]" />
+          </motion.div>
+        </>
+      ) : (
+        <div className="absolute left-[18px] md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-transparent via-border to-transparent md:-translate-x-px z-[1]" />
+      )}
 
       <div className="space-y-4">
         {entries.map((entry, i) => {
           // Grand, centered milestone card — full width, celebratory treatment.
           if (isGraduationMilestone(entry)) {
-            return <GraduationCard key={entry.id} entry={entry} index={i} />;
+            return (
+              <GraduationCard
+                key={entry.id}
+                entry={entry}
+                index={i}
+                motionAllowed={motionAllowed}
+                pageVisible={pageVisible}
+                hydrated={hydrated}
+              />
+            );
           }
 
           const Icon = iconMap[entry.type];
@@ -59,10 +143,18 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
           return (
             <motion.div
               key={entry.id}
-              initial={{ opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={
+                useDepthMotion ? { opacity: 0, y: 28, scale: 0.97 } : { opacity: 0 }
+              }
+              whileInView={
+                useDepthMotion ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1 }
+              }
               viewport={{ once: true, margin: "-40px" }}
-              transition={{ duration: 0.5, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }}
+              transition={
+                useDepthMotion
+                  ? { duration: 0.5, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }
+                  : { duration: 0.2 }
+              }
               className={`relative grid grid-cols-1 md:grid-cols-2 gap-4 ${
                 isLeft ? "" : "md:[direction:rtl]"
               }`}
@@ -81,6 +173,8 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
                 isLeft ? "md:pr-8 md:[direction:ltr]" : "md:pl-8 md:[direction:ltr]"
               }`}>
                 <button
+                  type="button"
+                  aria-expanded={hasGrades ? isOpen : undefined}
                   onClick={() => hasGrades && setOpenId(isOpen ? null : entry.id)}
                   className={`w-full text-left border bg-card transition-all duration-300 ${
                     hasGrades ? "cursor-pointer" : "cursor-default"
@@ -100,7 +194,9 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
                         {" — "}
                         {entry.endDate
                           ? formatDate(entry.endDate, { month: "short", year: "numeric" })
-                          : "Present"}
+                          : entry.current
+                          ? "Present"
+                          : "Completed"}
                       </span>
                       <h3 className="font-serif text-base font-light text-foreground leading-snug">
                         {entry.title}
@@ -116,7 +212,7 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
                     {hasGrades && (
                       <motion.span
                         animate={{ rotate: isOpen ? 45 : 0 }}
-                        transition={{ duration: 0.25 }}
+                        transition={{ duration: motionAllowed ? 0.25 : 0.01 }}
                         className="text-primary/60 text-lg leading-none shrink-0 ml-2 select-none"
                       >
                         +
@@ -129,10 +225,13 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
                     {isOpen && (
                       <motion.div
                         key="grades"
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                        initial={motionAllowed ? { height: 0, opacity: 0 } : { opacity: 0 }}
+                        animate={motionAllowed ? { height: "auto", opacity: 1 } : { opacity: 1 }}
+                        exit={motionAllowed ? { height: 0, opacity: 0 } : { opacity: 0 }}
+                        transition={{
+                          duration: motionAllowed ? 0.35 : 0.15,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
                         className="overflow-hidden"
                       >
                         <div className="border-t border-border/40 mx-4" />
@@ -140,9 +239,12 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
                           {grades.map(({ subject, grade }, j) => (
                             <motion.div
                               key={j}
-                              initial={{ opacity: 0, x: -6 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: j * 0.05, duration: 0.3 }}
+                              initial={motionAllowed ? { opacity: 0, x: -6 } : { opacity: 0 }}
+                              animate={motionAllowed ? { opacity: 1, x: 0 } : { opacity: 1 }}
+                              transition={{
+                                delay: motionAllowed ? j * 0.05 : 0,
+                                duration: motionAllowed ? 0.3 : 0.15,
+                              }}
                               className="flex items-center justify-between py-2.5 border-b border-border/20 last:border-0"
                             >
                               <div className="flex items-center gap-2">
@@ -174,27 +276,174 @@ export function TimelineSection({ entries }: { entries: TimelineEntry[] }) {
 }
 
 /**
+ * Compact pure-CSS-3D mortarboard graduation cap that performs a smooth
+ * toss-and-spin animation when `tossCount` increments.
+ */
+function GradCap3D({ tossCount }: { tossCount: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="relative w-12 h-10 flex items-center justify-center"
+      style={{ perspective: "500px" }}
+    >
+      <motion.div
+        key={tossCount}
+        initial={tossCount > 0 ? { y: 0, rotateY: 0, rotateX: 0, scale: 1 } : false}
+        animate={
+          tossCount > 0
+            ? {
+                y: [0, -34, 4, 0],
+                rotateY: [0, 360],
+                rotateX: [0, 22, -8, 0],
+                scale: [1, 1.12, 1],
+              }
+            : { y: 0, rotateY: 0, rotateX: 0, scale: 1 }
+        }
+        transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+        className="relative w-10 h-8"
+        style={{ transformStyle: "preserve-3d" }}
+      >
+        {/* Crown base */}
+        <div
+          className="absolute left-1/2 bottom-0.5 -translate-x-1/2 w-5 h-3 rounded-b-md bg-gradient-to-b from-[#2E251F] to-[#1A1511] border border-[#9E7E5A]/30 shadow-sm"
+          style={{ transform: "translateZ(-4px)" }}
+        />
+
+        {/* Dark espresso diamond cap top */}
+        <div
+          className="absolute left-1/2 top-0.5 -translate-x-1/2 w-7 h-7 rounded-[2px] bg-gradient-to-br from-[#342A23] via-[#241D18] to-[#17120F] border border-[#C4A47A]/45 shadow-[0_6px_14px_rgba(20,15,11,0.35)]"
+          style={{ transform: "rotateX(56deg) rotateZ(45deg)" }}
+        />
+
+        {/* Gold top button */}
+        <div
+          className="absolute left-1/2 top-[11px] -translate-x-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-gradient-to-br from-[#E6CFAF] to-[#9E7E5A] shadow-sm"
+          style={{ transform: "translateZ(6px)" }}
+        />
+
+        {/* Dangling gold tassel */}
+        <div
+          className="absolute left-1/2 top-[11px] w-4 h-[1.5px] origin-left bg-[#D4B896]"
+          style={{ transform: "translateZ(5px) rotateZ(12deg)" }}
+        />
+        <div
+          className="absolute right-[2px] top-[14px] flex flex-col items-center"
+          style={{ transform: "translateZ(6px)" }}
+        >
+          <span className="w-[1.5px] h-2.5 bg-[#D4B896]" />
+          <span className="w-1.5 h-2 rounded-b-sm bg-gradient-to-b from-[#E2C7A2] to-[#9E7E5A] shadow-sm" />
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/**
  * GraduationCard — grand, centered milestone layout used for the graduation
  * entry. Breaks the alternating left/right pattern to feel like a culmination,
- * with a larger star icon, accent ring, and serif headline.
+ * with a larger star icon, accent ring, serif headline, optional 3D cap toss,
+ * and a once-per-visit confetti burst.
  */
 function GraduationCard({
   entry,
   index,
+  motionAllowed,
+  pageVisible,
+  hydrated,
 }: {
   entry: TimelineEntry;
   index: number;
+  motionAllowed: boolean;
+  pageVisible: boolean;
+  hydrated: boolean;
 }) {
+  const gradRef = useRef<HTMLDivElement>(null);
+  const starAnchorRef = useRef<HTMLDivElement>(null);
+  const inView = useInView(gradRef, { once: true, amount: 0.4 });
+  const [tossCount, setTossCount] = useState(0);
+  const hasAutoTossedRef = useRef(false);
+
+  useEffect(() => {
+    if (!hydrated || !inView || !motionAllowed || !pageVisible) {
+      return;
+    }
+
+    if (!hasAutoTossedRef.current) {
+      hasAutoTossedRef.current = true;
+      setTossCount((c) => c + 1);
+    }
+
+    if (hasFiredGraduationConfetti) {
+      return;
+    }
+
+    if (safeGetItem("rj:grad-confetti", "session")) {
+      hasFiredGraduationConfetti = true;
+      return;
+    }
+
+    hasFiredGraduationConfetti = true;
+    safeSetItem("rj:grad-confetti", "1", "session");
+
+    let cancelled = false;
+    const fireConfetti = async () => {
+      try {
+        const { default: confetti } = await import("canvas-confetti");
+        if (cancelled) {
+          return;
+        }
+        const rect = starAnchorRef.current?.getBoundingClientRect();
+        const origin =
+          rect && window.innerWidth > 0 && window.innerHeight > 0
+            ? {
+                x: Math.min(
+                  0.95,
+                  Math.max(0.05, (rect.left + rect.width / 2) / window.innerWidth)
+                ),
+                y: Math.min(
+                  0.95,
+                  Math.max(0.05, (rect.top + rect.height / 2) / window.innerHeight)
+                ),
+              }
+            : { x: 0.5, y: 0.6 };
+
+        confetti({
+          particleCount: 55,
+          spread: 68,
+          origin,
+          colors: GRADUATION_CONFETTI_COLORS,
+          disableForReducedMotion: true,
+        });
+      } catch {
+        // Ignore confetti failures when dynamic import or canvas fails.
+      }
+    };
+
+    void fireConfetti();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, inView, motionAllowed, pageVisible]);
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 24, scale: 0.97 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      ref={gradRef}
+      initial={motionAllowed ? { opacity: 0, y: 24, scale: 0.97 } : { opacity: 0 }}
+      whileInView={motionAllowed ? { opacity: 1, y: 0, scale: 1 } : { opacity: 1 }}
       viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.7, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
+      transition={
+        motionAllowed
+          ? { duration: 0.7, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }
+          : { duration: 0.2 }
+      }
       className="relative flex flex-col items-center text-center pt-10 pb-4"
     >
       {/* Star icon — sits on the timeline line so the vertical thread isn't broken */}
-      <div className="absolute left-[18px] md:left-1/2 top-3 -translate-x-1/2 z-20">
+      <div
+        ref={starAnchorRef}
+        className="absolute left-[18px] md:left-1/2 top-3 -translate-x-1/2 z-20"
+      >
         <div className="relative flex h-10 w-10 items-center justify-center border-2 border-primary bg-background shadow-md ring-4 ring-background">
           <Star className="h-4 w-4 text-primary" fill="currentColor" />
           {/* Subtle outer glow that echoes the cursor spotlight treatment */}
@@ -209,8 +458,26 @@ function GraduationCard({
         </div>
       </div>
 
+      {/* Interactive 3D graduation cap toss (Fun Mode + motion allowed only) */}
+      {motionAllowed && (
+        <div className="pl-14 md:pl-0 mt-5 mb-1">
+          <button
+            type="button"
+            aria-label="Toss graduation cap"
+            onClick={() => setTossCount((c) => c + 1)}
+            className="group inline-flex flex-col items-center justify-center rounded-md px-2 py-1 cursor-pointer transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+          >
+            <GradCap3D tossCount={tossCount} />
+          </button>
+        </div>
+      )}
+
       {/* Date eyebrow — pl-14 (56px) clears the 40px icon + 16px breathing room on mobile */}
-      <span className="font-sans text-[clamp(0.75rem,0.6rem+0.65vw,0.9rem)] tracking-[0.2em] uppercase text-primary mb-3 pl-14 md:pl-0 mt-5">
+      <span
+        className={`font-sans text-[clamp(0.75rem,0.6rem+0.65vw,0.9rem)] tracking-[0.2em] uppercase text-primary mb-3 pl-14 md:pl-0 ${
+          motionAllowed ? "mt-2" : "mt-5"
+        }`}
+      >
         {formatDate(entry.startDate, { day: "numeric", month: "long", year: "numeric" })}
       </span>
 

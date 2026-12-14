@@ -2,19 +2,19 @@ import type { SiteConfig } from "@/types";
 
 export const siteConfig: SiteConfig = {
   name: "Robert John L. Aguio",
-  title: "Robert John L. Aguio — IT Student & Software Developer",
+  title: "Robert John L. Aguio — IT Graduate & Software Developer",
   description:
-    "Personal portfolio of an Information Technology student passionate about building modern web applications, AI-driven systems, and IoT solutions.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://yourdomain.com",
+    "Personal portfolio of an Information Technology graduate passionate about building modern web applications, AI-driven systems, and IoT solutions.",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://rjaguio.vercel.app",
   ogImage: "/og-image.svg",
   author: "Robert John L. Aguio",
   email: "robertjohnaguio@gmail.com",
   phone: "+63 992 485 4526",
   location: "Davao City, Philippines",
   pronouns: "he/him",
-  bio: "IT student & aspiring software developer crafting modern digital experiences.",
+  bio: "IT graduate & software developer crafting modern digital experiences.",
   longBio:
-    "I am an Information Technology student with a strong passion for building modern, accessible, and performant web applications. I enjoy working across the stack — from crafting clean, responsive interfaces in React and Next.js, to designing RESTful APIs, exploring AI integrations, and experimenting with IoT systems. My goal is to grow as a software engineer who builds products that genuinely help people.",
+    "I am an Information Technology graduate with a strong passion for building modern, accessible, and performant web applications. I enjoy working across the stack — from crafting clean, responsive interfaces in React and Next.js, to designing RESTful APIs, exploring AI integrations, and experimenting with IoT systems. My goal is to grow as a software engineer who builds products that genuinely help people.",
 
   social: [
     {
@@ -51,11 +51,12 @@ export const siteConfig: SiteConfig = {
     "AI projects",
     "IoT projects",
     "Philippines",
-    "student developer",
+    "junior full-stack developer",
     "Robert John Aguio",
   ],
 
   resumeUrl: "/resume/robert-john-aguio-cv.pdf",
+  onlineJobsUrl: "https://v2.onlinejobs.ph/jobseekers/info/5081867",
 };
 
 export const navLinks = [

@@ -117,9 +117,12 @@ export default function ResumePage() {
                           <h3 className="font-semibold">{entry.title}</h3>
                           <Badge variant="outline">
                             {formatDate(entry.startDate, { year: "numeric", month: "short" })}
+                            {" — "}
                             {entry.endDate
-                              ? ` — ${formatDate(entry.endDate, { year: "numeric", month: "short" })}`
-                              : " — Present"}
+                              ? formatDate(entry.endDate, { year: "numeric", month: "short" })
+                              : entry.current
+                              ? "Present"
+                              : "Completed"}
                           </Badge>
                         </div>
                         <p className="text-sm text-primary font-medium">

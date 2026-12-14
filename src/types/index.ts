@@ -109,6 +109,7 @@ export interface SiteConfig {
   social: SocialLink[];
   keywords: string[];
   resumeUrl: string;
+  onlineJobsUrl?: string;
 }
 
 /**

@@ -2,8 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400;1,500&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap');
-
 @layer base {
   :root {
     /* Soft & elegant warm palette */
@@ -45,7 +43,6 @@
     --gold: #9E7E5A;
     --gold-light: #D4B896;
     --grid-line: rgba(94, 76, 60, 0.08); /* grid line color for light mode */
-    --font-serif: 'Cormorant Garamond', Georgia, serif;
   }
 
   .dark {
@@ -85,6 +82,58 @@
     --gold-light: #D4B896;
     --grid-line: rgba(212, 184, 150, 0.06); /* grid line color for dark mode */
   }
+
+  /* Cosmetic accent palette rewards (active only when Fun Mode is on) */
+  html[data-palette="copper"] {
+    --primary: 16 48% 45%;
+    --primary-foreground: 36 33% 97%;
+    --accent: 18 46% 74%;
+    --ring: 16 48% 45%;
+    --gold: #B35C3E;
+    --gold-light: #DDA18B;
+  }
+  html.dark[data-palette="copper"] {
+    --primary: 16 58% 64%;
+    --primary-foreground: 20 14% 10%;
+    --accent: 18 35% 34%;
+    --ring: 16 58% 64%;
+    --gold: #D4846A;
+    --gold-light: #E6AD98;
+  }
+
+  html[data-palette="sage"] {
+    --primary: 138 22% 37%;
+    --primary-foreground: 36 33% 97%;
+    --accent: 138 24% 72%;
+    --ring: 138 22% 37%;
+    --gold: #4D7358;
+    --gold-light: #9AB8A2;
+  }
+  html.dark[data-palette="sage"] {
+    --primary: 138 30% 58%;
+    --primary-foreground: 20 14% 10%;
+    --accent: 138 22% 30%;
+    --ring: 138 30% 58%;
+    --gold: #7EB38C;
+    --gold-light: #A5CCA0;
+  }
+
+  html[data-palette="midnight"] {
+    --primary: 217 29% 41%;
+    --primary-foreground: 36 33% 97%;
+    --accent: 217 30% 74%;
+    --ring: 217 29% 41%;
+    --gold: #4A6185;
+    --gold-light: #9EB1CC;
+  }
+  html.dark[data-palette="midnight"] {
+    --primary: 217 42% 65%;
+    --primary-foreground: 20 14% 10%;
+    --accent: 217 28% 33%;
+    --ring: 217 42% 65%;
+    --gold: #7FA0CF;
+    --gold-light: #ADC4E3;
+  }
 }
 
 @layer base {
@@ -92,11 +141,32 @@
     @apply border-border;
   }
   html {
+    scroll-padding-top: 5.25rem;
+  }
+  html:not(.lenis) {
     @apply scroll-smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto !important;
+    }
+  }
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+  .lenis.lenis-stopped {
+    overflow: hidden;
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'DM Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'DM Sans', system-ui, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
     font-size: clamp(1rem, 0.8rem + 0.85vw, 1.2rem); /* matches new text-base scale */
     line-height: 1.7;
@@ -109,7 +179,7 @@
     background-attachment: fixed;
   }
   h1, h2, h3, h4 {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: var(--font-serif), 'Cormorant Garamond', Georgia, serif;
     font-weight: 400;
     letter-spacing: -0.01em;
   }
@@ -123,10 +193,10 @@
 
 @layer utilities {
   .font-serif {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-family: var(--font-serif), 'Cormorant Garamond', Georgia, serif;
   }
   .font-sans {
-    font-family: 'DM Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'DM Sans', system-ui, sans-serif;
   }
 
   /* Elegant text gradient using warm gold tones */

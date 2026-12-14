@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRef } from "react";
 import { ArrowRight, Github } from "lucide-react";
 import { getFeaturedProjects } from "@/data/projects";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { TiltCard } from "@/components/fun/tilt-card";
 import { Section, SectionHeading } from "@/components/ui/animated";
 
 /**
@@ -13,6 +15,12 @@ import { Section, SectionHeading } from "@/components/ui/animated";
  * to give the hero card cinematic depth without rebuilding layout.
  */
 function SpotlightPanel({ children, index }: { children: React.ReactNode; index: number }) {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+  const pageVisible = fun?.pageVisible ?? true;
+  const isCoarsePointer = fun?.isCoarsePointer ?? false;
+  const trackPointer = pageVisible && !isCoarsePointer;
+
   const ref = useRef<HTMLDivElement>(null);
   const mx = useMotionValue(50);
   const my = useMotionValue(50);
@@ -29,10 +37,17 @@ function SpotlightPanel({ children, index }: { children: React.ReactNode; index:
   );
 
   function onMove(e: React.MouseEvent<HTMLDivElement>) {
-    if (!ref.current) return;
+    if (!trackPointer || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    mx.set(((e.clientX - r.left) / r.width) * 100);
-    my.set(((e.clientY - r.top) / r.height) * 100);
+    const x = ((e.clientX - r.left) / r.width) * 100;
+    const y = ((e.clientY - r.top) / r.height) * 100;
+    if (reducedMotion) {
+      sx.jump(x);
+      sy.jump(y);
+    } else {
+      mx.set(x);
+      my.set(y);
+    }
   }
 
   return (
@@ -74,14 +89,22 @@ function ProjectMiniCard({
   project: ReturnType<typeof getFeaturedProjects>[number];
   index: number;
 }) {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.7, delay: index * 0.1, ease: [0.22, 1, 0.36, 1] }}
-      className="group relative overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500 min-h-[260px]"
-    >
+    <TiltCard className="h-full">
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : { duration: 0.7, delay: index * 0.1, ease: [0.22, 1, 0.36, 1] }
+        }
+        className="group relative h-full overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500 min-h-[260px]"
+      >
       {/* Number watermark */}
       <div className="absolute top-4 right-5 font-serif text-[5rem] font-light text-muted/30 leading-none select-none pointer-events-none">
         0{index + 2}
@@ -148,7 +171,8 @@ function ProjectMiniCard({
           )}
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </TiltCard>
   );
 }
 
@@ -156,6 +180,8 @@ export function FeaturedProjects() {
   const featured = getFeaturedProjects();
   const lead = featured[0];
   const rest = featured.slice(1);
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
 
   return (
     <Section id="featured-projects" className="bg-muted/20">
@@ -172,17 +198,22 @@ export function FeaturedProjects() {
       <div className="space-y-2">
         {/* Lead project — full-width cinematic card */}
         {lead && (
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            className="group relative overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500"
-          >
+          <TiltCard>
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+              whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
+              }
+              className="group relative overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500"
+            >
             <div className="grid grid-cols-1 lg:grid-cols-2">
               {/* Visual side — spotlight panel */}
               <SpotlightPanel index={1}>
-                <span className="absolute inset-0 flex items-center justify-center font-serif text-[10rem] lg:text-[14rem] font-light text-primary/10 select-none group-hover:scale-110 transition-transform duration-700">
+                <span className="absolute inset-0 flex items-center justify-center font-serif text-[10rem] lg:text-[14rem] font-light text-primary/10 select-none group-hover:scale-110 motion-reduce:group-hover:scale-100 transition-transform duration-700">
                   01
                 </span>
               </SpotlightPanel>
@@ -228,7 +259,8 @@ export function FeaturedProjects() {
                 </div>
               </div>
             </div>
-          </motion.div>
+            </motion.div>
+          </TiltCard>
         )}
 
         {/* Remaining projects — 2 column grid with glass hover overlay */}

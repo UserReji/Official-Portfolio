@@ -2,6 +2,8 @@
 
 import { motion } from "framer-motion";
 import { Code2, Server, Cpu, Brain, ArrowUpRight } from "lucide-react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { TiltCard } from "@/components/fun/tilt-card";
 import { Section, SectionHeading } from "@/components/ui/animated";
 import type { LucideIcon } from "lucide-react";
 
@@ -58,16 +60,23 @@ const services: Service[] = [
 function BentoCard({ service, i }: { service: Service; i: number }) {
   const Icon = service.icon;
   const isLarge = service.span.includes("row-span-2");
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-50px" }}
-      transition={{ duration: 0.7, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }}
-      whileHover={{ y: -3 }}
-      className={`group relative col-span-1 overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500 ${service.span}`}
-    >
+    <TiltCard className={`col-span-1 ${service.span}`}>
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-50px" }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : { duration: 0.7, delay: i * 0.08, ease: [0.22, 1, 0.36, 1] }
+        }
+        whileHover={reducedMotion ? undefined : { y: -3 }}
+        className="group relative h-full overflow-hidden border border-border/50 bg-card hover:border-primary/30 transition-colors duration-500"
+      >
       {/* Ambient tint */}
       <div className={`absolute inset-0 bg-gradient-to-br ${service.accent} pointer-events-none`} />
 
@@ -112,7 +121,8 @@ function BentoCard({ service, i }: { service: Service; i: number }) {
           ))}
         </div>
       </div>
-    </motion.div>
+      </motion.div>
+    </TiltCard>
   );
 }
 

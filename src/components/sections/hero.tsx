@@ -2,27 +2,67 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { motion } from "framer-motion";
+import {
+  motion,
+  useMotionTemplate,
+  useMotionValue,
+  useScroll,
+  useSpring,
+  useTransform,
+} from "framer-motion";
 import { ArrowRight, Download, Github, Linkedin } from "lucide-react";
 import { siteConfig } from "@/lib/site";
-import { useEffect, useState, useRef } from "react";
+import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { useLenis } from "@/components/fun/smooth-scroll-provider";
+import { Magnetic } from "@/components/fun/magnetic";
+import { projects } from "@/data/projects";
+import { certifications } from "@/data/certifications";
 
-// Floating badge component with mouse repulsion
+interface DeviceOrientationPermissionConstructor {
+  requestPermission?: () => Promise<"granted" | "denied">;
+}
+
+function getDeviceOrientationConstructor(): DeviceOrientationPermissionConstructor | null {
+  if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) {
+    return null;
+  }
+  return window.DeviceOrientationEvent as unknown as DeviceOrientationPermissionConstructor;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Floating badge component with spring-driven mouse repulsion
 function FloatingBadge({
   number,
   label,
   parentRef,
+  active,
+  reducedMotion,
 }: {
   number: string;
   label: string;
   // Accept a nullable ref (the caller typically uses useRef<HTMLDivElement | null>())
   parentRef: React.RefObject<HTMLDivElement | null>;
+  active: boolean;
+  reducedMotion: boolean;
 }) {
-  const [position, setPosition] = useState({ x: 0, y: 0 });
   const badgeRef = useRef<HTMLDivElement>(null);
-  const targetPos = useRef({ x: 0, y: 0 });
+  const targetX = useMotionValue(0);
+  const targetY = useMotionValue(0);
+  const x = useSpring(targetX, { stiffness: 120, damping: 18 });
+  const y = useSpring(targetY, { stiffness: 120, damping: 18 });
 
   useEffect(() => {
+    if (!active) {
+      targetX.set(0);
+      targetY.set(0);
+      return;
+    }
+
     const handleMouseMove = (e: MouseEvent) => {
       if (!parentRef.current || !badgeRef.current) return;
 
@@ -31,9 +71,9 @@ function FloatingBadge({
       const parentCenterX = parentRect.left + parentRect.width / 2;
       const parentCenterY = parentRect.top + parentRect.height / 2;
 
-      const mouseDist = Math.sqrt(
-        Math.pow(e.clientX - parentCenterX, 2) +
-          Math.pow(e.clientY - parentCenterY, 2)
+      const mouseDist = Math.hypot(
+        e.clientX - parentCenterX,
+        e.clientY - parentCenterY
       );
       const repelRadius = 150;
 
@@ -45,40 +85,25 @@ function FloatingBadge({
         const distance = repelRadius - mouseDist;
         const strength = Math.max(20, distance * 0.3);
 
-        targetPos.current = {
-          x: Math.cos(angle) * strength,
-          y: Math.sin(angle) * strength,
-        };
+        targetX.set(Math.cos(angle) * strength);
+        targetY.set(Math.sin(angle) * strength);
       } else {
-        targetPos.current = { x: 0, y: 0 };
+        targetX.set(0);
+        targetY.set(0);
       }
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, [parentRef]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setPosition((prev) => ({
-        x: prev.x + (targetPos.current.x - prev.x) * 0.15,
-        y: prev.y + (targetPos.current.y - prev.y) * 0.15,
-      }));
-    }, 16);
-
-    return () => clearInterval(interval);
-  }, []);
+  }, [active, parentRef, targetX, targetY]);
 
   return (
     <motion.div
       ref={badgeRef}
-      initial={{ scale: 0.5, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      transition={{ delay: 0.5, duration: 0.6 }}
-      style={{
-        x: position.x,
-        y: position.y,
-      }}
+      initial={reducedMotion ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
+      animate={reducedMotion ? { opacity: 1 } : { scale: 1, opacity: 1 }}
+      transition={{ delay: reducedMotion ? 0 : 0.5, duration: reducedMotion ? 0.35 : 0.6 }}
+      style={{ x, y }}
       className="absolute glass border border-border/60 px-4 py-2.5 shadow-lg rounded-lg whitespace-nowrap pointer-events-none"
     >
       <p className="font-serif text-xl font-light text-foreground leading-none">
@@ -91,10 +116,14 @@ function FloatingBadge({
   );
 }
 
-const fadeUp = (delay = 0) => ({
-  initial: { opacity: 0, y: 28 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] },
+const fadeUp = (delay = 0, reducedMotion = false) => ({
+  initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 28 },
+  animate: reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 },
+  transition: {
+    duration: reducedMotion ? 0.35 : 0.8,
+    delay: reducedMotion ? 0 : delay,
+    ease: [0.22, 1, 0.36, 1] as const,
+  },
 });
 
 const marqueeItems = [
@@ -102,98 +131,390 @@ const marqueeItems = [
   "AI Integration", "Full Stack Dev", "Laravel & PHP", "TypeScript",
 ];
 
-// Sequence of lines to type out, one after another
-const LINES = [
-  { text: "Hi, I'm Robert John.", pause: 1200 },
-  { text: "Welcome to my portfolio.", pause: 1000 },
-  { text: "Feel free to roam around.", pause: 900 },
-  { text: "Let's build something great.", pause: 99999 }, // stays
-];
-
-const CHAR_DELAY = 45;  // ms per character typed
-const DELETE_DELAY = 22; // ms per character deleted
-
-function TypedHeading() {
-  const [lineIndex, setLineIndex] = useState(0);
-  const [displayed, setDisplayed] = useState("");
-  const [phase, setPhase] = useState<"typing" | "pausing" | "deleting">("typing");
-  const timeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+function VelocityMarquee({
+  funMode,
+  motionAllowed,
+  reducedMotion,
+  pageVisible,
+}: {
+  funMode: boolean;
+  motionAllowed: boolean;
+  reducedMotion: boolean;
+  pageVisible: boolean;
+}) {
+  const lenis = useLenis();
+  const lenisRef = useRef(lenis);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const offsetRef = useRef(0);
+  const hoveredRef = useRef(false);
 
   useEffect(() => {
-    const line = LINES[lineIndex];
-    const isLast = lineIndex === LINES.length - 1;
+    lenisRef.current = lenis;
+  }, [lenis]);
 
-    if (phase === "typing") {
-      if (displayed.length < line.text.length) {
-        timeout.current = setTimeout(() => {
-          setDisplayed(line.text.slice(0, displayed.length + 1));
-        }, CHAR_DELAY);
-      } else {
-        // Finished typing — pause, then delete (unless last line)
-        timeout.current = setTimeout(() => {
-          setPhase(isLast ? "pausing" : "pausing");
-        }, line.pause);
-      }
-    } else if (phase === "pausing") {
-      if (isLast) return; // stay on last line forever
-      setPhase("deleting");
-    } else if (phase === "deleting") {
-      if (displayed.length > 0) {
-        timeout.current = setTimeout(() => {
-          setDisplayed((d) => d.slice(0, -1));
-        }, DELETE_DELAY);
-      } else {
-        // Move to next line
-        setLineIndex((i) => i + 1);
-        setPhase("typing");
-      }
-    }
+  useEffect(() => {
+    if (!motionAllowed || !pageVisible) return;
 
-    return () => { if (timeout.current) clearTimeout(timeout.current); };
-  }, [displayed, phase, lineIndex]);
+    let rafId = 0;
+    let lastTime = performance.now();
+    let lastScrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let fallbackVelocity = 0;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const track = trackRef.current;
+      if (track) {
+        const activeLenis = lenisRef.current;
+        let velocity = 0;
+
+        if (activeLenis) {
+          velocity = activeLenis.velocity;
+        } else if (typeof window !== "undefined") {
+          const currentScrollY = window.scrollY;
+          const scrollDelta = currentScrollY - lastScrollY;
+          lastScrollY = currentScrollY;
+          const instantVel = scrollDelta / Math.max(dt * 60, 0.25);
+          fallbackVelocity = fallbackVelocity * 0.8 + instantVel * 0.2;
+          velocity = fallbackVelocity;
+        }
+
+        if (!hoveredRef.current) {
+          const boost = Math.min(240, Math.abs(velocity) * 14);
+          const direction = velocity < -0.15 ? 1 : -1;
+          const speed = (42 + boost) * direction;
+          const halfWidth = track.scrollWidth / 2;
+
+          offsetRef.current += speed * dt;
+          if (halfWidth > 0) {
+            if (offsetRef.current <= -halfWidth) {
+              offsetRef.current += halfWidth;
+            } else if (offsetRef.current > 0) {
+              offsetRef.current -= halfWidth;
+            }
+          }
+
+          track.style.transform = `translate3d(${offsetRef.current}px, 0, 0)`;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [motionAllowed, pageVisible]);
+
+  if (reducedMotion) {
+    return (
+      <div className="border-y border-border/50 py-3 px-6">
+        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
+          {marqueeItems.map((item) => (
+            <span key={item} className="font-serif italic text-muted-foreground text-base">
+              {item}
+              <span className="text-primary ml-10 not-italic">&middot;</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (!funMode) {
+    return (
+      <div className="border-y border-border/50 overflow-hidden py-3">
+        <div className="flex animate-marquee whitespace-nowrap gap-10">
+          {[...marqueeItems, ...marqueeItems].map((item, i) => (
+            <span key={i} className="font-serif italic text-muted-foreground text-base">
+              {item}
+              <span className="text-primary ml-10 not-italic">&middot;</span>
+            </span>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <h1
-      className="font-serif font-light text-foreground leading-tight mb-2"
-      style={{ fontSize: "clamp(2.25rem, 1.8rem + 1.85vw, 2.7rem)", minHeight: "1.35em" }}
+    <div
+      className="border-y border-border/50 overflow-hidden py-3"
+      onMouseEnter={() => {
+        hoveredRef.current = true;
+      }}
+      onMouseLeave={() => {
+        hoveredRef.current = false;
+      }}
     >
-      <em className="text-primary not-italic">{displayed}</em>
-      {/* blinking cursor */}
-      <motion.span
-        animate={{ opacity: [1, 0] }}
-        transition={{ duration: 0.55, repeat: Infinity, repeatType: "reverse" }}
-        className="inline-block w-[2px] h-[1em] bg-primary align-middle ml-1 -translate-y-[1px]"
-      />
-    </h1>
+      <div
+        ref={trackRef}
+        className="flex whitespace-nowrap w-max will-change-transform"
+      >
+        {[...marqueeItems, ...marqueeItems].map((item, i) => (
+          <span key={i} className="font-serif italic text-muted-foreground text-base pr-10">
+            {item}
+            <span className="text-primary ml-10 not-italic">&middot;</span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
 export function HeroSection() {
+  const fun = useOptionalFun();
+  const funMode = fun?.funMode ?? false;
+  const motionAllowed = fun?.motionAllowed ?? false;
+  const reducedMotion = fun?.reducedMotion ?? false;
+  const isCoarsePointer = fun?.isCoarsePointer ?? false;
+  const pageVisible = fun?.pageVisible ?? true;
+  const hydrated = fun?.hydrated ?? false;
+
+  const heroRef = useRef<HTMLElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const orientationBaselineRef = useRef<{ beta: number; gamma: number } | null>(null);
+  const [orientationGranted, setOrientationGranted] = useState(false);
+  const portraitBoopCountRef = useRef(0);
+  const portraitBoopTimeoutRef = useRef<number | null>(null);
+  const [portraitBoopFlash, setPortraitBoopFlash] = useState(false);
+
+  // Scroll-linked desktop portrait parallax, scale, and blur
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const portraitY = useTransform(scrollYProgress, [0, 1], [0, 52]);
+  const portraitScale = useTransform(scrollYProgress, [0, 1], [1, 1.07]);
+  const portraitBlur = useTransform(scrollYProgress, [0, 1], [0, 4.5]);
+  const portraitFilter = useMotionTemplate`sepia(6%) contrast(1.05) blur(${portraitBlur}px)`;
+
+  // Mobile portrait device-orientation tilt springs
+  const tiltActive = motionAllowed && isCoarsePointer && pageVisible;
+  const rawTiltX = useMotionValue(0);
+  const rawTiltY = useMotionValue(0);
+  const mobileRotateX = useSpring(rawTiltX, { stiffness: 160, damping: 20 });
+  const mobileRotateY = useSpring(rawTiltY, { stiffness: 160, damping: 20 });
+
+  // GSAP SplitText headline word-reveal
+  useEffect(() => {
+    if (!hydrated || !motionAllowed || !headingRef.current) return;
+
+    let cancelled = false;
+    let split: { revert: () => void } | null = null;
+    let tween: { kill: () => void } | null = null;
+
+    void (async () => {
+      try {
+        const [{ default: gsap }, { SplitText }] = await Promise.all([
+          import("gsap"),
+          import("gsap/SplitText"),
+        ]);
+        if (cancelled || !headingRef.current) return;
+
+        gsap.registerPlugin(SplitText);
+        await document.fonts?.ready;
+        if (cancelled || !headingRef.current) return;
+
+        const created = SplitText.create(headingRef.current, {
+          type: "words",
+          mask: "words",
+        });
+        split = created;
+
+        tween = gsap.from(created.words, {
+          yPercent: 110,
+          opacity: 0,
+          duration: 0.75,
+          stagger: 0.045,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+        });
+      } catch {
+        // Keep static fallback heading if GSAP SplitText fails to load.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      tween?.kill();
+      split?.revert();
+    };
+  }, [hydrated, motionAllowed]);
+
+  // Mobile portrait orientation tilt listener
+  useEffect(() => {
+    if (!tiltActive) {
+      orientationBaselineRef.current = null;
+      rawTiltX.set(0);
+      rawTiltY.set(0);
+      return;
+    }
+
+    const orientationCtor = getDeviceOrientationConstructor();
+    if (!orientationCtor) return;
+
+    const needsPermission = typeof orientationCtor.requestPermission === "function";
+    if (needsPermission && !orientationGranted) {
+      return;
+    }
+
+    const handleDeviceOrientation = (event: DeviceOrientationEvent) => {
+      const { beta, gamma } = event;
+      if (typeof beta !== "number" || typeof gamma !== "number") {
+        return;
+      }
+
+      if (!orientationBaselineRef.current) {
+        orientationBaselineRef.current = { beta, gamma };
+      }
+
+      const deltaBeta = beta - orientationBaselineRef.current.beta;
+      const deltaGamma = gamma - orientationBaselineRef.current.gamma;
+      rawTiltX.set(clamp(-deltaBeta * 0.25, -7, 7));
+      rawTiltY.set(clamp(deltaGamma * 0.25, -7, 7));
+    };
+
+    window.addEventListener("deviceorientation", handleDeviceOrientation, {
+      passive: true,
+    });
+
+    return () => {
+      window.removeEventListener("deviceorientation", handleDeviceOrientation);
+      orientationBaselineRef.current = null;
+      rawTiltX.set(0);
+      rawTiltY.set(0);
+    };
+  }, [tiltActive, orientationGranted, rawTiltX, rawTiltY]);
+
+  useEffect(() => {
+    return () => {
+      if (portraitBoopTimeoutRef.current !== null) {
+        window.clearTimeout(portraitBoopTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const handlePortraitBoop = () => {
+    if (!funMode || !fun) {
+      return;
+    }
+
+    portraitBoopCountRef.current += 1;
+
+    if (!reducedMotion) {
+      if (portraitBoopTimeoutRef.current !== null) {
+        window.clearTimeout(portraitBoopTimeoutRef.current);
+      }
+      setPortraitBoopFlash(true);
+      portraitBoopTimeoutRef.current = window.setTimeout(() => {
+        setPortraitBoopFlash(false);
+        portraitBoopTimeoutRef.current = null;
+      }, 450);
+    }
+
+    if (portraitBoopCountRef.current >= 5) {
+      fun.unlock("portrait-boop");
+    }
+  };
+
+  const handleMobilePortraitTap = async () => {
+    handlePortraitBoop();
+    if (!tiltActive || orientationGranted) return;
+    const orientationCtor = getDeviceOrientationConstructor();
+    if (typeof orientationCtor?.requestPermission !== "function") return;
+
+    try {
+      const result = await orientationCtor.requestPermission();
+      if (result === "granted") {
+        setOrientationGranted(true);
+      }
+    } catch {
+      // Ignore permission rejection or unsupported prompt errors.
+    }
+  };
+
+  const badgeActive = motionAllowed && !isCoarsePointer && pageVisible;
 
   return (
     <>
       {/* ── Hero ────────────────────────────────────── */}
       <section
         id="home"
+        ref={heroRef}
         className="relative min-h-screen grid grid-cols-1 lg:grid-cols-2 overflow-visible"
       >
         {/* Left column */}
         <div className="relative z-10 flex flex-col justify-center px-6 sm:px-10 lg:px-16 pt-32 pb-16 lg:py-0">
 
+          {/* Mobile / tablet portrait — the big portrait on the right is lg-only, so show a compact one here */}
+          <motion.div
+            {...fadeUp(0.1, reducedMotion)}
+            className="lg:hidden flex items-center gap-5 mb-8"
+          >
+            <motion.div
+              onClick={handleMobilePortraitTap}
+              style={
+                tiltActive
+                  ? {
+                      transformPerspective: 600,
+                      rotateX: mobileRotateX,
+                      rotateY: mobileRotateY,
+                    }
+                  : undefined
+              }
+              className="relative w-28 sm:w-36 shrink-0"
+            >
+              <div
+                className={cn(
+                  "absolute -inset-1.5 border transition-all duration-300 pointer-events-none",
+                  funMode && portraitBoopFlash && !reducedMotion
+                    ? "border-primary ring-2 ring-primary/45 shadow-[0_0_24px_hsl(var(--primary)/0.35)]"
+                    : "border-primary/20"
+                )}
+              />
+              <div className="relative overflow-hidden" style={{ aspectRatio: "3/4" }}>
+                <Image
+                  src="/images/profile.jpg"
+                  alt={`${siteConfig.name} portrait`}
+                  fill
+                  className="object-cover object-top"
+                  style={{ filter: "sepia(6%) contrast(1.05)" }}
+                  priority
+                  sizes="(max-width: 640px) 112px, 144px"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-background/30 via-transparent to-transparent" />
+              </div>
+            </motion.div>
+            <div>
+              <p className="font-serif text-lg font-light text-foreground/80 leading-tight">
+                {siteConfig.name}
+              </p>
+              <p className="font-sans text-[0.7rem] tracking-[0.2em] uppercase text-muted-foreground mt-1">
+                {siteConfig.location}
+              </p>
+            </div>
+          </motion.div>
+
           {/* Eyebrow */}
           <motion.p
-            {...fadeUp(0.2)}
+            {...fadeUp(0.2, reducedMotion)}
             className="font-sans text-xs tracking-[0.22em] uppercase text-primary mb-8 label-line"
           >
             Available for internships &amp; freelance
           </motion.p>
 
-          <TypedHeading />
+          <h1
+            ref={headingRef}
+            className="font-serif font-light text-foreground leading-tight mb-2"
+            style={{ fontSize: "clamp(2.25rem, 1.8rem + 1.85vw, 2.7rem)" }}
+          >
+            Hi, I&apos;m <em className="text-primary not-italic">Robert John.</em> Let&apos;s build something great.
+          </h1>
 
           {/* Role */}
           <motion.p
-            {...fadeUp(0.42)}
+            {...fadeUp(0.42, reducedMotion)}
             className="font-sans text-xs tracking-[0.18em] uppercase text-muted-foreground mb-8"
           >
             IT Graduate &amp; Software Developer &nbsp;·&nbsp; Davao City, PH
@@ -201,7 +522,7 @@ export function HeroSection() {
 
           {/* Bio — conversational, matching about page tone */}
           <motion.div
-            {...fadeUp(0.54)}
+            {...fadeUp(0.54, reducedMotion)}
             className="space-y-4 mb-10 max-w-lg"
           >
             <p className="font-sans text-sm leading-relaxed text-muted-foreground">
@@ -219,20 +540,24 @@ export function HeroSection() {
           </motion.div>
 
           {/* CTAs */}
-          <motion.div {...fadeUp(0.66)} className="flex flex-wrap items-center gap-4 mb-8">
-            <Link
-              href="/projects"
-              className="inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase bg-foreground text-background px-6 py-3 hover:bg-primary transition-colors duration-300"
-            >
-              View Work <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-            <a
-              href={siteConfig.resumeUrl}
-              download
-              className="inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase border border-border text-muted-foreground px-6 py-3 hover:border-primary hover:text-primary transition-colors duration-300"
-            >
-              <Download className="h-3.5 w-3.5" /> Download CV
-            </a>
+          <motion.div {...fadeUp(0.66, reducedMotion)} className="flex flex-wrap items-center gap-4 mb-8">
+            <Magnetic>
+              <Link
+                href="/projects"
+                className="inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase bg-foreground text-background px-6 py-3 hover:bg-primary transition-colors duration-300"
+              >
+                View Work <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Magnetic>
+            <Magnetic>
+              <a
+                href={siteConfig.resumeUrl}
+                download
+                className="inline-flex items-center gap-2 font-sans text-xs tracking-[0.14em] uppercase border border-border text-muted-foreground px-6 py-3 hover:border-primary hover:text-primary transition-colors duration-300"
+              >
+                <Download className="h-3.5 w-3.5" /> Download CV
+              </a>
+            </Magnetic>
             <Link
               href="/about"
               className="font-sans text-xs tracking-[0.14em] uppercase text-muted-foreground hover:text-primary transition-colors duration-300 underline-offset-4 hover:underline"
@@ -242,7 +567,7 @@ export function HeroSection() {
           </motion.div>
 
           {/* Social links */}
-          <motion.div {...fadeUp(0.76)} className="flex items-center gap-3">
+          <motion.div {...fadeUp(0.76, reducedMotion)} className="flex items-center gap-3">
             {siteConfig.social.filter((s) => ["github", "linkedin"].includes(s.icon)).map((s) => {
               const Icon = s.icon === "github" ? Github : Linkedin;
               return (
@@ -263,9 +588,13 @@ export function HeroSection() {
 
         {/* Right column — portrait */}
         <motion.div
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 1, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 20 }}
+          animate={reducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+          transition={{
+            duration: reducedMotion ? 0.35 : 1,
+            delay: reducedMotion ? 0 : 0.4,
+            ease: [0.22, 1, 0.36, 1] as const,
+          }}
           className="relative hidden lg:flex items-center justify-center overflow-visible"
         >
           <div
@@ -273,22 +602,39 @@ export function HeroSection() {
             className="relative flex flex-col items-center gap-6"
           >
             {/* Portrait — contained card */}
-            <div className="relative w-64 xl:w-72">
+            <motion.div
+              onClick={handlePortraitBoop}
+              style={motionAllowed ? { y: portraitY, scale: portraitScale } : undefined}
+              className="relative w-64 xl:w-72"
+            >
               {/* Decorative border offset */}
-              <div className="absolute -inset-2 border border-primary/20" />
-              <div className="relative overflow-hidden" style={{ aspectRatio: "3/4" }}>
+              <div
+                className={cn(
+                  "absolute -inset-2 border transition-all duration-300 pointer-events-none",
+                  funMode && portraitBoopFlash && !reducedMotion
+                    ? "border-primary ring-2 ring-primary/45 shadow-[0_0_28px_hsl(var(--primary)/0.35)]"
+                    : "border-primary/20"
+                )}
+              />
+              <motion.div
+                className="relative overflow-hidden"
+                style={
+                  motionAllowed
+                    ? { aspectRatio: "3/4", filter: portraitFilter }
+                    : { aspectRatio: "3/4", filter: "sepia(6%) contrast(1.05)" }
+                }
+              >
                 <Image
                   src="/images/profile.jpg"
                   alt={`${siteConfig.name} portrait`}
                   fill
                   className="object-cover object-top"
-                  style={{ filter: "sepia(6%) contrast(1.05)" }}
                   priority
                   sizes="320px"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-background/30 via-transparent to-transparent" />
-              </div>
-            </div>
+              </motion.div>
+            </motion.div>
 
             {/* Name label below photo */}
             <div className="text-center">
@@ -301,29 +647,35 @@ export function HeroSection() {
             </div>
 
             {/* GPA Badge - Top Left */}
-            <div className="absolute" style={{ top: '60px', left: '-100px' }}>
+            <div className="absolute" style={{ top: "60px", left: "-100px" }}>
               <FloatingBadge
                 number="3.94"
                 label="GPA Average"
                 parentRef={profileRef}
+                active={badgeActive}
+                reducedMotion={reducedMotion}
               />
             </div>
 
             {/* Certifications Badge - Top Right */}
-            <div className="absolute" style={{ top: '60px', right: '-30px' }}>
+            <div className="absolute" style={{ top: "60px", right: "-30px" }}>
               <FloatingBadge
-                number="6"
+                number={String(certifications.length)}
                 label="Certifications"
                 parentRef={profileRef}
+                active={badgeActive}
+                reducedMotion={reducedMotion}
               />
             </div>
 
             {/* Projects Badge - Bottom Left */}
-            <div className="absolute" style={{ bottom: '120px', left: '-120px' }}>
+            <div className="absolute" style={{ bottom: "120px", left: "-120px" }}>
               <FloatingBadge
-                number="4"
+                number={String(projects.length)}
                 label="Projects Built"
                 parentRef={profileRef}
+                active={badgeActive}
+                reducedMotion={reducedMotion}
               />
             </div>
           </div>
@@ -333,7 +685,7 @@ export function HeroSection() {
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 1.4 }}
+          transition={{ delay: reducedMotion ? 0 : 1.4 }}
           className="absolute bottom-8 left-6 sm:left-10 lg:left-16 flex items-center gap-3 text-muted-foreground"
         >
           <div className="w-10 h-px bg-border" />
@@ -342,16 +694,12 @@ export function HeroSection() {
       </section>
 
       {/* ── Marquee ─────────────────────────────────── */}
-      <div className="border-y border-border/50 overflow-hidden py-3">
-        <div className="flex animate-marquee whitespace-nowrap gap-10">
-          {[...marqueeItems, ...marqueeItems].map((item, i) => (
-            <span key={i} className="font-serif italic text-muted-foreground text-base">
-              {item}
-              <span className="text-primary ml-10 not-italic">&middot;</span>
-            </span>
-          ))}
-        </div>
-      </div>
+      <VelocityMarquee
+        funMode={funMode}
+        motionAllowed={motionAllowed}
+        reducedMotion={reducedMotion}
+        pageVisible={pageVisible}
+      />
     </>
   );
 }

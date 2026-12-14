@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Home",
   description:
-    "IT student and software developer crafting modern web, AI, and IoT products. Browse projects, skills, and ways to get in touch.",
+    "IT graduate and software developer crafting modern web, AI, and IoT products. Browse projects, skills, and ways to get in touch.",
 };
 
 export default function HomePage() {

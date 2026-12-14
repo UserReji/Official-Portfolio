@@ -4,21 +4,44 @@ import * as React from "react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { useOptionalFun } from "@/components/fun/fun-provider";
 import { motion, AnimatePresence } from "framer-motion";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
+  const fun = useOptionalFun();
+  const toggleTimestampsRef = React.useRef<number[]>([]);
 
   React.useEffect(() => setMounted(true), []);
 
   const isDark = mounted && theme === "dark";
 
+  const handleToggle = () => {
+    setTheme(isDark ? "light" : "dark");
+
+    if (!fun?.funMode) {
+      return;
+    }
+
+    const now = Date.now();
+    const recent = toggleTimestampsRef.current.filter(
+      (timestamp) => timestamp >= now - 5000
+    );
+    recent.push(now);
+    toggleTimestampsRef.current = recent;
+
+    if (recent.length >= 7) {
+      toggleTimestampsRef.current = [];
+      fun.unlock("theme-disco");
+    }
+  };
+
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={handleToggle}
       aria-label="Toggle theme"
       className="relative overflow-hidden"
     >

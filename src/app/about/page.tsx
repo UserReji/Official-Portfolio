@@ -77,7 +77,7 @@ export default function AboutPage() {
           </h1>
           <p className="text-lg text-muted-foreground leading-relaxed max-w-3xl">
             Hi, I&apos;m <span className="text-foreground font-medium">Robert John</span>, a
-            freshly graduated BSIT student from{" "}
+            fresh BSIT graduate from{" "}
             <span className="text-foreground font-medium">Holy Cross of Davao College</span> in
             Davao City. I love building things on the web, from clean and thoughtful interfaces
             to the backend logic that holds everything together. I also find myself drawn to AI

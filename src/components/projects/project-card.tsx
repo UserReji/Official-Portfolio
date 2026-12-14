@@ -4,6 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { Github, ExternalLink, ArrowRight, Star } from "lucide-react";
+import { useOptionalFun } from "@/components/fun/fun-provider";
+import { TiltCard } from "@/components/fun/tilt-card";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,16 +35,24 @@ export function ProjectCard({
   index?: number;
   className?: string;
 }) {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+      whileInView={reducedMotion ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-50px" }}
-      transition={{ duration: 0.5, delay: index * 0.05 }}
-      whileHover={{ y: -4 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { duration: 0.5, delay: index * 0.05 }
+      }
+      whileHover={reducedMotion ? undefined : { y: -4 }}
       className={cn("h-full", className)}
     >
-      <Card className="group h-full overflow-hidden border-border/60 hover:border-primary/50 hover:shadow-xl transition-all duration-300 bg-card/50 backdrop-blur-sm">
+      <TiltCard className="h-full">
+        <Card className="group h-full overflow-hidden border-border/60 hover:border-primary/50 hover:shadow-xl transition-all duration-300 bg-card/50 backdrop-blur-sm">
         {/* Image / Cover */}
         <div className="relative aspect-video overflow-hidden bg-muted">
           <div
@@ -131,7 +141,8 @@ export function ProjectCard({
             )}
           </div>
         </CardFooter>
-      </Card>
+        </Card>
+      </TiltCard>
     </motion.div>
   );
 }
