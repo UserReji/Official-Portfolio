@@ -70,7 +70,7 @@ export function SmoothScrollProvider({
         scrollTriggerRef.current = ScrollTrigger;
 
         const instance = new LenisCtor({
-          duration: 1.05,
+          duration: 0.85,
           easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
           smoothWheel: true,
           touchMultiplier: 1.2,

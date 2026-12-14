@@ -459,7 +459,7 @@ export function SkillSphere({ groups }: SkillSphereProps) {
 
       {/* Right: Editorial Project & Skill Inspector */}
       <div className="lg:col-span-5">
-        <div className="border border-border/50 bg-card p-6 md:p-8 min-h-[340px] flex flex-col">
+        <div className="border border-border/50 bg-card p-6 md:p-8 min-h-[360px] lg:h-[420px] xl:h-[460px] flex flex-col overflow-hidden">
           {activeItem ? (
             <>
               <div className="flex items-start justify-between gap-4 pb-5 border-b border-border/40">
@@ -506,8 +506,8 @@ export function SkillSphere({ groups }: SkillSphereProps) {
               </div>
 
               {/* Matching projects */}
-              <div className="flex-1 flex flex-col">
-                <div className="flex items-center justify-between mb-3">
+              <div className="min-h-0 flex-1 flex flex-col">
+                <div className="flex items-center justify-between mb-3 shrink-0">
                   <span className="font-sans text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                     Linked Projects
                   </span>
@@ -518,7 +518,10 @@ export function SkillSphere({ groups }: SkillSphereProps) {
                 </div>
 
                 {matchingProjects.length > 0 ? (
-                  <div className="space-y-3">
+                  <div
+                    data-lenis-prevent
+                    className="min-h-0 flex-1 overflow-y-auto custom-scrollbar pr-1 space-y-3"
+                  >
                     {matchingProjects.map((project) => (
                       <Link
                         key={project.slug}

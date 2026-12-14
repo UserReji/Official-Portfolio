@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { motion, useInView } from "framer-motion";
+import { useOptionalFun } from "@/components/fun/fun-provider";
 import { cn } from "@/lib/utils";
 
 /* ───────────────────────────────────────────────────────────────
@@ -32,6 +33,9 @@ export function TypewriterBlock({
   className?: string;
   align?: "left" | "center";
 }) {
+  const fun = useOptionalFun();
+  const reducedMotion = fun?.reducedMotion ?? false;
+
   const ref   = React.useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-80px" });
 
@@ -47,14 +51,14 @@ export function TypewriterBlock({
   const clear = () => { if (timerRef.current) clearTimeout(timerRef.current); };
 
   React.useEffect(() => {
-    if (!inView) return;
+    if (reducedMotion || !inView) return;
     // Kick off first line after a short settle
     timerRef.current = setTimeout(() => setActiveIdx(0), 200);
     return clear;
-  }, [inView]);
+  }, [inView, reducedMotion]);
 
   React.useEffect(() => {
-    if (activeIdx === null) return;
+    if (reducedMotion || activeIdx === null) return;
     const line = lines[activeIdx];
     if (!line) return;
 
@@ -75,9 +79,9 @@ export function TypewriterBlock({
       // else: all done, cursor disappears naturally
     }
     return clear;
-  }, [activeIdx, charCount, lines]);
+  }, [activeIdx, charCount, lines, reducedMotion]);
 
-  const isAllDone = doneLines.length === lines.length;
+  const isAllDone = reducedMotion || doneLines.length === lines.length;
 
   return (
     <div
@@ -89,26 +93,34 @@ export function TypewriterBlock({
       )}
     >
       {lines.map((line, i) => {
-        const isActive = activeIdx === i;
-        const isDone   = doneLines.includes(i);
+        const isActive = !reducedMotion && activeIdx === i;
+        const isDone   = reducedMotion || doneLines.includes(i);
         const visible  = isActive || isDone;
         const text     = isDone ? line.text : isActive ? line.text.slice(0, charCount) : "";
 
         return (
-          <div
-            key={i}
-            className={cn(
-              "transition-opacity duration-300",
-              visible ? "opacity-100" : "opacity-0",
-              // reserve space for lines not yet started so layout doesn't jump
-              !visible && "h-0 overflow-hidden"
-            )}
-          >
-            <LineText
-              variant={line.variant ?? "sub"}
-              text={text}
-              showCursor={isActive && !isAllDone}
-            />
+          <div key={i} className="relative">
+            {/* Invisible layout-reserving copy locks exact multi-line height from SSR paint (0 CLS) */}
+            <div aria-hidden="true" className="invisible select-none pointer-events-none">
+              <LineText
+                variant={line.variant ?? "sub"}
+                text={line.text}
+                showCursor={false}
+              />
+            </div>
+
+            <div
+              className={cn(
+                "absolute inset-0 transition-opacity duration-300",
+                visible ? "opacity-100" : "opacity-0"
+              )}
+            >
+              <LineText
+                variant={line.variant ?? "sub"}
+                text={text}
+                showCursor={isActive && !isAllDone}
+              />
+            </div>
           </div>
         );
       })}

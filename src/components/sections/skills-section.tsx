@@ -38,7 +38,7 @@ function SkillSphereSkeleton() {
         <div className="mt-2 h-4 w-56 bg-muted/60 rounded animate-pulse" />
       </div>
       <div className="lg:col-span-5">
-        <div className="border border-border/50 bg-card p-6 md:p-8 min-h-[340px] flex flex-col justify-between">
+        <div className="border border-border/50 bg-card p-6 md:p-8 min-h-[360px] lg:h-[420px] xl:h-[460px] flex flex-col justify-between">
           <div className="space-y-3">
             <div className="h-3 w-24 bg-muted rounded animate-pulse" />
             <div className="h-7 w-44 bg-muted rounded animate-pulse" />
@@ -293,16 +293,6 @@ export function SkillsSection({ groups }: SkillsSectionProps) {
                           ? { duration: 0.15 }
                           : { delay: i * 0.04, duration: 0.35 }
                       }
-                      onMouseEnter={() => {
-                        if (funMode && linkedProjects.length > 0) {
-                          setActiveGridSkill(skill.name);
-                        }
-                      }}
-                      onMouseLeave={() => {
-                        if (activeGridSkill === skill.name) {
-                          setActiveGridSkill(null);
-                        }
-                      }}
                       className="group border border-border/50 bg-card hover:border-primary/30 transition-colors duration-300 p-5"
                     >
                       <div className="flex items-center justify-between gap-2 mb-3">
@@ -350,15 +340,8 @@ export function SkillsSection({ groups }: SkillsSectionProps) {
                           className="h-full bg-primary"
                         />
                       </div>
-                      {funMode && linkedProjects.length > 0 && (
-                        <div
-                          className={cn(
-                            "flex flex-wrap gap-1.5 transition-all duration-200 overflow-hidden",
-                            showLinkedPills
-                              ? "mt-3 max-h-24 opacity-100"
-                              : "mt-0 max-h-0 opacity-0 group-hover:mt-3 group-hover:max-h-24 group-hover:opacity-100 group-focus-within:mt-3 group-focus-within:max-h-24 group-focus-within:opacity-100"
-                          )}
-                        >
+                      {funMode && linkedProjects.length > 0 && showLinkedPills && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
                           {linkedProjects.map((project) => (
                             <Link
                               key={project.slug}
